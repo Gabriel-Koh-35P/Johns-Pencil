@@ -50,6 +50,12 @@ static const CreditLine lines[] =
     { LINE_NAME,    "Gabriel (Enemy Damage & Death)" },
     { LINE_GAP,     NULL },
 
+    { LINE_HEADING, "Artwork" },
+    { LINE_NAME,    "Jia Hock" },
+    { LINE_NAME,    "Krishen" },
+    { LINE_NAME,    "Aiman" },
+    { LINE_GAP,     NULL },
+
     { LINE_HEADING, "Instructors" },
     { LINE_NAME,    "Gerald Wong" },
     { LINE_NAME,    "Dr. Soroor" },
