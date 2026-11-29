@@ -1,6 +1,6 @@
 //---------------------------------------------------------
 // file:	progress.c
-// author:	Gabriel Koh Quan Kai
+// author:	Gabriel Koh Quan Kai, Ng Jia Hock
 // email:	gabrielquankai.koh@digipen.edu
 //
 // brief:	Contains the functions IsAreaClicked(), IsCircleClicked() and AreCirclesIntersecting()
@@ -31,7 +31,9 @@ void Progress_LoadBackground(void)
     stage3Background = CP_Image_Load("Assets/background_stage_3.png");
     backgroundLoaded = 1;
 }
-
+/* Returns the background for the current level's stage: stage 1 (levels 1-6),
+   stage 2 (levels 7-12) or stage 3 (levels 13-18). Any other level uses
+   the stage 1 background. */
 CP_Image Progress_GetBackground(void)
 {
     if (currentLevel >= 13 && currentLevel <= 18) {

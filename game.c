@@ -1,7 +1,7 @@
 //---------------------------------------------------------
 // file:	game.c
-// author:	Gabriel Koh Quan Kai
-// email:	gabrielquankai.koh@digipen.edu
+// author:	Gabriel Koh Quan Kai, Muhd Nur Aiman Bin Azmi, Ng Jia Hock, Krishen T Selven
+// email:	gabrielquankai.koh@digipen.edu, m.binazmi@digipen.edu, jiahock.ng@digipen.edu ,k.selvan@digipen.edu
 //
 // brief:	Logic for running the game
 //
@@ -210,6 +210,9 @@ static CP_Vector AimDirection(CP_Vector from, CP_Vector to)
     return CP_Vector_Set(dx / len, dy / len);
 }
 
+/* Adds n bullets to the player's ammo without going over the cap. The cap
+   is AMMO_CAP, or the level's starting ammo if that is higher. Ammo already
+   at or above the cap is left unchanged. */
 static void AddAmmo(int n)
 {
     /* the cap is never lower than what the level started with, and picking up
@@ -234,7 +237,8 @@ static int RandomIndex(int count)
     return (i >= count) ? count - 1 : i;
 }
 
-/* scattershot: SCATTER_COUNT shrapnel burst out of the box in random directions */
+/* Scattershot: launches SCATTER_COUNT pieces of shrapnel from the given
+   point in random directions, and resets the speed to 1x. */
 static void LaunchShrapnel(CP_Vector from)
 {
     int s, made = 0;
@@ -277,14 +281,28 @@ static void GrantReward(Reward reward, CP_Vector boxPos)
         break;
     }
 }
-/* picks a question and shuffles its options so the answer isn't always in the same slot */
+/* 
+Opens the question popup.
+   1. Pauses the game (awaitingQuestion = 1).
+   2. Asks the Question system for a random, not-recently-used question.
+   3. Shuffles the ORDER the four options are shown in, so the correct answer
+      is not always in the same slot. The Question data itself is never
+      modified (it is const and shared); only optionOrder changes.
+   4. Records which screen slot now holds the correct answer in correctOption.
+   If no questions were loaded (currentQuestion == NULL) a fallback
+   "What is A?" popup is used where option 0 (A) is correct, so the game
+   never gets stuck waiting on a missing questions.json.*/
 
 static void AskQuestion(void){
     int i;
-    
+        
+    //freezes updates; DrawQuestionPopup now runs each frame
         awaitingQuestion = 1;
-    currentQuestion = Questions_Pick();
     
+    //NULL if nothing is loaded
+    currentQuestion = Questions_Pick();
+        
+        //start with the identity order: slot i shows option i
         for (i = 0; i < OPTION_COUNT; i++)
         optionOrder[i] = i;
     
@@ -293,15 +311,24 @@ static void AskQuestion(void){
         correctOption = 0;   /* fallback: "What is A?" -> option A */
         return;
         }
-    
-        for (i = OPTION_COUNT - 1; i > 0; i--)   /* Fisher-Yates */
+
+        /* isher-Yates shuffle: walk from the last slot down to slot 1 and swap each
+           slot with a random slot at or before it. This gives every ordering the
+           same probability (a naive "swap with any slot" shuffle would be biased).*/
+        for (i = OPTION_COUNT - 1; i > 0; i--)   
          {
+
+        //random slot in [0,i]
         int j = RandomIndex(i + 1);
+
+        //swap optionOrder[i] and optionOrder[j]
         int t = optionOrder[i];
         optionOrder[i] = optionOrder[j];
         optionOrder[j] = t;
         }
-    
+        /* Find the slot that now shows the original correct option.
+      optionOrder[slot] holds the original option index, so the slot whose
+      entry equals currentQuestion->answer is the one the player must click. */
         for (i = 0; i < OPTION_COUNT; i++)
          if (optionOrder[i] == currentQuestion->answer)
          correctOption = i;
@@ -321,7 +348,9 @@ static void TriggerPowerupBox(CP_Vector boxPos)
         GrantReward(REWARD_SCATTER, boxPos);
     else
     {
-        /* rolls 3, 4 and 5: 3 in 6, i.e. a 1/2 chance */
+        /* rolls 3, 4 and 5: 3 in 6, i.e. a 1/2 chance 
+        question system: the reward is granted later, in DrawQuestionPopup,
+        only if the player answers correctly */
         AskQuestion();
     }
 }
@@ -525,6 +554,9 @@ static void HitBoss(void)
         CP_Sound_Play(enemyDeathSound);
 }
 
+/* Moving boss: slides the boss up and down between bossMinY and bossMaxY,
+   reversing direction at each limit. Does nothing if the boss is inactive,
+   defeated or not a moving boss. dt is the frame time in seconds. */
 static void UpdateBoss(float dt)
 {
     float h = (float)CP_System_GetWindowHeight();
@@ -952,6 +984,10 @@ static void DrawBoss(void)
     }
 }
 
+/* Draws one icon per bullet left, to the right of the player along the
+   bottom of the window. The first icon is the next shot: pens are listed
+   first if the pen is selected, otherwise pencils are. Each pen icon gets
+   a little extra spacing. */
 static void DrawAmmo(void)
 {
     int   i;
@@ -978,11 +1014,27 @@ static void DrawAmmo(void)
     }
 }
 
+/* Draws the multiple-choice popup and handles the player's answer.
+   Called every frame from Game_Update while awaitingQuestion == 1.
+   - Draws a dim overlay, the question text and four answer buttons.
+   - A left click on a button ends the popup. Only the correct slot
+     (correctOption) grants a random reward; a wrong answer grants nothing.
+   - Pressing C is a developer cheat that skips the question and grants a reward.
+   If currentQuestion is NULL the fallback "What is A?" screen is drawn, which
+   also prints questionsLoaded so a load failure is visible on screen. */
 static void DrawQuestionPopup(void)
-{
+{   
+    /* letter shown in front of each slot */
     const char* labels[OPTION_COUNT] = { "A", "B", "C", "D" };
+
+    /* "<letter>. <option>" : OPTION_TEXT_LEN covers the option, 
+    +8 covers the letter, ". " and '\0' */
     char  line[OPTION_TEXT_LEN + 8];
+
+    /* horizontal middle of the window */
     float centerX = (float)CP_System_GetWindowWidth() * 0.5f;
+
+    /* question text sits near the top (18% down) */
     float titleY = (float)CP_System_GetWindowHeight() * 0.18f;
     int   i;
 
@@ -997,15 +1049,20 @@ static void DrawQuestionPopup(void)
     CP_Settings_TextSize(40.0f);
     if (currentQuestion)
     {
+        /* DrawTextBox word-wraps the text inside QUESTION_BOX_W; the box is shifted
+           left by half its width so it ends up centred on centerX */
         CP_Font_DrawTextBox(currentQuestion->text, centerX - QUESTION_BOX_W / 2.0f, titleY, QUESTION_BOX_W);
     }
     else
-    {
+    {   
+        /* fallback screen: no question available. Showing questionsLoaded tells the
+          developer why (-1 = file not found, 0 = file had no valid questions) */
         char dbg[64];
         snprintf(dbg, sizeof dbg, "What is A?  (loaded: %d)", questionsLoaded);
         CP_Font_DrawText(dbg, centerX, titleY);
     }
 
+    /* draw one button per screen slot: white box with black outline, black text */
     for (i = 0; i < OPTION_COUNT; i++)
     {
         CP_Settings_Stroke(CP_Color_Create(0, 0, 0, 255));
@@ -1016,35 +1073,46 @@ static void DrawQuestionPopup(void)
         CP_Settings_TextSize(30.0f);
         if (currentQuestion)    
         {
+            /* optionOrder[i] translates screen slot i into the real option index chosen by the shuffle */
             snprintf(line, sizeof line, "%s. %s", labels[i], currentQuestion->options[optionOrder[i]]);
             CP_Font_DrawText(line, optionX[i], optionY[i]);
         }
         else
+            /* fallback: just the letter */
             CP_Font_DrawText(labels[i], optionX[i], optionY[i]);
     }
 
+    /* answer handling: only react on the frame the mouse button goes down */
     if (CP_Input_MouseTriggered(MOUSE_BUTTON_LEFT))
     {
         float mx = CP_Input_GetMouseX();
         float my = CP_Input_GetMouseY();
 
         for (i = 0; i < OPTION_COUNT; i++)
-        {
+        {   
+            /* was this button clicked? */
             if (IsAreaClicked(optionX[i], optionY[i], OPTION_BTN_W, OPTION_BTN_H, mx, my))
             {
                 if (i == correctOption)
                 {
+
+                    /* RandomIndex(3) gives 0-2, which matches the Reward enum order (RELOAD, PIERCE, SCATTER).
+                       lastBoxPos is the box that triggered the question, so a scatter bursts from there. */
                     GrantReward((Reward)RandomIndex(3), lastBoxPos);   /* reload, pierce or scatter */
                 }
                 /* wrong answer: nothing happens, matches "bullet already deleted" */
 
+                /* close the popup (right or wrong) so the game resumes */
                 awaitingQuestion = 0;
+
+                /* stop here: one click answers at most one button */
                 return;
             }
         }
     }
 
-    /* CHEAT: press C to skip the question and get the reward as if answered correctly */
+    /* Cheat key: pressing C while a question is open skips it, grants a random
+   reward as if answered correctly, and closes the popup. */
     if (CP_Input_KeyTriggered(KEY_C))
     {
         CP_Sound_Play(powerupSound);
@@ -1709,11 +1777,17 @@ void Game_Init(void)
 
     Progress_LoadBackground();
 
+    /* Load the question bank (data-driven: edit questions.json, no recompile). Only the first
+       call reads the file, so reloading the level does not re-read it. Result is kept in
+       questionsLoaded so DrawQuestionPopup can report a failed load. */
     questionsLoaded = Questions_Load("Assets/questions.json");
+
+    /* no question is active until a box asks for one */
     currentQuestion = NULL;
 
     if (!seeded)
-    {
+    {   
+        /* different random rolls every launch */
         CP_Random_Seed((int)time(NULL));   /* different random rolls every launch */
         seeded = 1;
     }
@@ -1727,6 +1801,8 @@ void Game_Init(void)
     speedBoosted = 0;
     aiming = 0;
     ammo = levelStartAmmo;
+
+    /* a new level never starts with the question popup open */
     awaitingQuestion = 0;
     clearTimer = 0.0f;
     pierceAmmo = 0;
@@ -1734,7 +1810,10 @@ void Game_Init(void)
     for (i = 0; i < SHRAPNEL_MAX; i++)
         shrapnel[i].active = 0;
 
-        {
+        {   
+        /* Pre-compute answer button positions once (they never change while playing).
+       Buttons are centred horizontally and stacked from 42% down the window,
+       each one (button height + gap) below the previous. */
             float startY = h * 0.42f;
 
             for (i = 0; i < OPTION_COUNT; i++)
@@ -1757,6 +1836,7 @@ void Game_Update(void)
         return;
     }
 
+    /* while a question is open, all gameplay input and updates are skipped (the game is paused) */
     if (!awaitingQuestion)
     {
         /* swap between pen and normal pencil */
@@ -1779,6 +1859,8 @@ void Game_Update(void)
                 bullet.active = 1;
                 speedBoosted = 0;   /* new bullet always starts at 1x */
 
+                /* Use up one shot. If only pens are left, the pen is forced. Firing a pen
+                also lowers the pen count, and switches back to pencil once none remain. */
                 /* if every remaining shot is a pen, force the pen */
                 if (ammo <= pierceAmmo)
                     usePen = 1;
@@ -1795,6 +1877,8 @@ void Game_Update(void)
                 CP_Sound_Play(shootSound);
             }
         }
+        /* Speed button: when clicked while a bullet or shrapnel is flying, toggles
+        between 1x and 2x speed by doubling or halving their velocity. */
 
         if ((bullet.active || ShrapnelFlying()) && CP_Input_MouseTriggered(MOUSE_BUTTON_LEFT) &&
             IsAreaClicked(70.0f, 735.0f, 70.0f, 40.0f, CP_Input_GetMouseX(), CP_Input_GetMouseY()))
@@ -1867,7 +1951,8 @@ void Game_Update(void)
             CP_Graphics_DrawCircle(bullet.pos.x, bullet.pos.y, 6.0f);
         }
     }
-
+    /* Speed button (draw): shown only while something is flying.
+   The image matches the current speed (1x or 2x). */
     if (bullet.active || ShrapnelFlying())
     {
         CP_Image_Draw(speedBoosted ? speedBtn2xImage : speedBtn1xImage,
@@ -1876,6 +1961,9 @@ void Game_Update(void)
     DrawShrapnel();
     DrawAmmo();
 
+    /* Clear bullet button: shown while a bullet or shrapnel is flying and no
+       question is open. Draws red "clear bullet" text; clicking it removes the
+       bullet and all shrapnel. The ammo used for that shot is not refunded. */
     if (!awaitingQuestion && (bullet.active || ShrapnelFlying()))
     {
         int s;

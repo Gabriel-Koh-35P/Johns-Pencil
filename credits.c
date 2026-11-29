@@ -30,9 +30,8 @@ typedef struct
     const char* text;
 } CreditLine;
 
-/* the credits themselves, in order of appearance.
-Group Members, Instructors, President, Executives.
-Each section has a heading, then names, then a gap.*/
+/* The credits, in order of appearance: Team Members, Instructors,
+President, Executives. Each section is a heading followed by names, with a gap between sections. */
 static const CreditLine lines[] =
 {
     { LINE_HEADING, "Team Members" },

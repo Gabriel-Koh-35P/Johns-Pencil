@@ -1,9 +1,19 @@
 //---------------------------------------------------------
 // file:	mainmenu.c
-// author:	Gabriel Koh Quan Kai
-// email:	gabrielquankai.koh@digipen.edu
+// author:	Gabriel Koh Quan Kai, Muhd Nur Aiman Bin Azmi
+// email:	gabrielquankai.koh@digipen.edu, m.binazmi@digipen.edu
 //
-// brief:	Logic for launching the main menu
+// brief:	Main menu with Play, Exit, Credits and How to Play
+//		buttons.
+//
+//		Functions:
+//		DrawPanel        - draws a semi-transparent panel
+//		DrawInfoRow      - draws an icon with wrapped text
+//		DrawLeftPanel    - objectives and mechanics help
+//		DrawRightPanel   - powerup box help
+//		Main_Menu_Init   - loads assets and sets the layout
+//		Main_Menu_Update - draws the menu and handles clicks
+//		Main_Menu_Exit   - empty, nothing is done on exit
 //
 // Copyright � 2026 DigiPen, All rights reserved.
 //---------------------------------------------------------
@@ -280,6 +290,9 @@ void Main_Menu_Update(void)
     CP_Settings_Fill(CP_Color_Create(255, 220, 0, 255));
     CP_Font_DrawText(showHelp ? "HIDE HELP" : "HOW TO PLAY", centerX, helpY);
 
+    /* Screen transitions: Play opens Level Select, Credits opens the credits
+    screen and Exit closes the game. The help button is checked first and
+    only shows or hides the help panels. */
     if (CP_Input_MouseTriggered(MOUSE_BUTTON_LEFT))
     {
         float mx = CP_Input_GetMouseX();

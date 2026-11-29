@@ -1,11 +1,13 @@
 //---------------------------------------------------------
 // file:	splashscreen.c
-// author:  Muhd Nur Aiman Bin Azmi
+// author:	Muhd Nur Aiman Bin Azmi
 // email:	m.binazmi@digipen.edu
 //
-// brief:	Splash screen implementation.
+// brief:	Splash screen showing the DigiPen logo with a fade
+//		in, hold and fade out, then moves to the main menu.
+//
+// Copyright © 2026 DigiPen, All rights reserved.
 //---------------------------------------------------------
-
 #include "cprocessing.h"
 #include "splashscreen.h"
 #include "mainmenu.h"
