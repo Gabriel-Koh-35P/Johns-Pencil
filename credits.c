@@ -30,8 +30,9 @@ typedef struct
     const char* text;
 } CreditLine;
 
-/* The credits, in order of appearance: Team Members, Instructors,
-President, Executives. Each section is a heading followed by names, with a gap between sections. */
+/* the credits themselves, in order of appearance:
+Team Members, Sound Effects, Voice Acting, Instructors, President, Executives.
+Each section has a heading, then names. Sections are separated by a gap.*/
 static const CreditLine lines[] =
 {
     { LINE_HEADING, "Team Members" },
@@ -39,6 +40,14 @@ static const CreditLine lines[] =
     { LINE_NAME,    "Aiman" },
     { LINE_NAME,    "Jia Hock" },
     { LINE_NAME,    "Krishen" },
+    { LINE_GAP,     NULL },
+
+    { LINE_HEADING, "Sound Effects" },
+    { LINE_NAME,    "Jia Hock" },
+    { LINE_GAP,     NULL },
+
+    { LINE_HEADING, "Voice Acting" },
+    { LINE_NAME,    "Gabriel (Enemy Damage & Death)" },
     { LINE_GAP,     NULL },
 
     { LINE_HEADING, "Instructors" },
@@ -160,6 +169,11 @@ void Credits_Update(void)
         CP_Settings_Fill(CP_Color_Create(10, 14, 34, a));
         CP_Graphics_DrawRect(0.0f, HEADER_H + 3.0f + i * 2.0f, w, 2.0f);
     }
+
+    // hint using esc key in the bottom-right corner, clear of the scrolling names
+    CP_Settings_TextSize(22.0f);
+    CP_Settings_Fill(CP_Color_Create(255, 255, 255, 210));
+    CP_Font_DrawText("Press ESC to return to the main menu", w - 220.0f, h - 30.0f);
 
     // Back to the menu when ESC is pressed or the credits have finished
     if (CP_Input_KeyTriggered(KEY_ESCAPE) || scrollY + totalHeight < HEADER_H)
