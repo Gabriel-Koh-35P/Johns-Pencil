@@ -1,9 +1,19 @@
 //---------------------------------------------------------
 // file:	levelselect.c
-// author:	Gabriel Koh Quan Kai
-// email:	gabrielquankai.koh@digipen.edu
+// author:	Gabriel Koh Quan Kai, Muhd Nur Aiman Bin Azmi
+// email:	gabrielquankai.koh@digipen.edu, m.binazmi@digipen.edu
 //
-// brief:	Contains the functions IsAreaClicked(), IsCircleClicked() and AreCirclesIntersecting()
+// brief:	evel select screen with 18 levels across three pages.
+//
+//		Functions:
+//		Level_Select_Init   - loads the images, sets button
+//		                      positions and opens the page
+//		                      holding the current level
+//		Level_Select_Update - draws the current page and handles
+//		                      level selection, page navigation
+//		                      and the back button 
+// 
+//      Level_Select_Exit   - empty, nothing is done on exit
 //
 // Copyright � 2026 DigiPen, All rights reserved.
 //---------------------------------------------------------
@@ -102,6 +112,8 @@ void Level_Select_Init(void)
 	pageBtnY = h * 0.85f;
 }
 
+/* Draws the current page of level buttons and handles clicks: choosing a
+level, moving between pages and going back to the main menu */
 void Level_Select_Update(void)
 {
     int i;
@@ -110,12 +122,14 @@ void Level_Select_Update(void)
     float pageBtnDrawX = (currentPage == 0) ? w * 0.85f : w * 0.15f;
     const char* pageLabel = (currentPage == 0) ? ">" : "<";
 
+    /* each page has its own background */
     CP_Image bg = Progress_GetBackground();
     if (currentPage == 1) bg = pageBg2Image;
     else if (currentPage == 2) bg = pageBg3Image;
 
     CP_Image_Draw(bg, w / 2.0f, h / 2.0f, w, h, 255);
 
+    /* draw this page's levels, showing a locked image if not yet unlocked */
     for (i = 0; i < LEVELS_PER_PAGE; i++)
     {
 		int levelNum = currentPage * LEVELS_PER_PAGE + i + 1;
@@ -138,7 +152,7 @@ void Level_Select_Update(void)
     else
         CP_Image_DrawAdvanced(arrowBtnImage, pageBtnDrawX, pageBtnY, PAGE_BTN_W, PAGE_BTN_H, 255, 180.0f);
 
-    /* page title */
+    /* title matching the current page */
     CP_Image title = pageTitleImage;
     if (currentPage == 1) title = pageTitle2Image;
     else if (currentPage == 2) title = pageTitle3Image;
@@ -152,30 +166,31 @@ void Level_Select_Update(void)
     if (currentPage > 0)
         CP_Image_DrawAdvanced(arrowBtnImage, w * 0.15f, pageBtnY, PAGE_BTN_W, PAGE_BTN_H, 255, 180.0f);
 
+    /* handle left clicks */
     if (CP_Input_MouseTriggered(MOUSE_BUTTON_LEFT))
     {
         float mx = CP_Input_GetMouseX();
         float my = CP_Input_GetMouseY();
         float w = (float)CP_System_GetWindowWidth();   /* CHANGE: needed for arrow positions */
 
+        /* levelNum converts the button slot into the actual level (1 to 18), so later pages load the right level */
         for (i = 0; i < LEVELS_PER_PAGE; i++)
         {
 			int levelNum = currentPage * LEVELS_PER_PAGE + i + 1;
 
-            /* CHANGE 1: was Progress_IsUnlocked(i + 1).
-               Now uses levelNum so page 2 checks levels 7-12. */
+            /* only an unlocked level can be selected: check that it is unlocked
+             and that the click landed on its button */
             if (Progress_IsUnlocked(levelNum) &&
                 IsAreaClicked(btnX[i], btnY[i], BTN_W, BTN_H, mx, my))
             {
-                /* CHANGE 2: was Progress_SetCurrentLevel(i + 1).
-                   Now uses levelNum so page 2 loads levels 7-12. */
+                /* remember the chosen level, then switch to the game screen */
                 Progress_SetCurrentLevel(levelNum);
                 CP_Engine_SetNextGameState(Game_Init, Game_Update, Game_Exit);
                 return;
             }
         }
 
-        /* CHANGE: next page (right arrow), not on the last page */
+        /* right arrow: next page */
         if (currentPage < PAGE_COUNT - 1 &&
             IsAreaClicked(w * 0.85f, pageBtnY, PAGE_BTN_W, PAGE_BTN_H, mx, my))
         {
@@ -183,7 +198,7 @@ void Level_Select_Update(void)
             return;
         }
 
-        /* CHANGE: previous page (left arrow), not on the first page */
+        /* left arrow: previous page */
         if (currentPage > 0 &&
             IsAreaClicked(w * 0.15f, pageBtnY, PAGE_BTN_W, PAGE_BTN_H, mx, my))
         {
@@ -191,7 +206,7 @@ void Level_Select_Update(void)
             return;
         }
 
-        /* back button */
+        /* back button: return to the main menu */
         if (IsAreaClicked(backX, backY, BACK_BTN_W, BACK_BTN_H, mx, my)) {
 			currentPage = 0; /* reset to page 1 when returning to level select */
             CP_Engine_SetNextGameState(Main_Menu_Init, Main_Menu_Update, Main_Menu_Exit);

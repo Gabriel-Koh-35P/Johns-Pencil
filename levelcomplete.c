@@ -99,11 +99,7 @@ void Level_Complete_Update(void)
         {
             CP_Engine_SetNextGameState(Main_Menu_Init, Main_Menu_Update, Main_Menu_Exit);
         }
-        //else if (hasNextLevel && IsAreaClicked(centerX, nextY, BTN_W, BTN_H, mx, my))
-        //{
-        //    Progress_SetCurrentLevel(Progress_GetCurrentLevel() + 1);
-        //    CP_Engine_SetNextGameState(Game_Init, Game_Update, Game_Exit);
-        //}
+       
 
         /* CHANGE: Continue click, opens level select on the next page */
         else if (hasNextPage && IsAreaClicked(centerX, nextY, PAGE_BTN_W2, PAGE_BTN_H2, mx, my))

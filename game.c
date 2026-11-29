@@ -1,7 +1,7 @@
 //---------------------------------------------------------
 // file:	game.c
-// author:	Gabriel Koh Quan Kai
-// email:	gabrielquankai.koh@digipen.edu
+// author:	Gabriel Koh Quan Kai, Muhd Nur Aiman Bin Azmi, Ng Jia Hock, Krishen T Selven
+// email:	gabrielquankai.koh@digipen.edu, m.binazmi@digipen.edu, jiahock.ng@digipen.edu ,k.selvan@digipen.edu
 //
 // brief:	Logic for running the game
 //
@@ -210,6 +210,9 @@ static CP_Vector AimDirection(CP_Vector from, CP_Vector to)
     return CP_Vector_Set(dx / len, dy / len);
 }
 
+/* Adds n bullets to the player's ammo without going over the cap. The cap
+   is AMMO_CAP, or the level's starting ammo if that is higher. Ammo already
+   at or above the cap is left unchanged. */
 static void AddAmmo(int n)
 {
     /* the cap is never lower than what the level started with, and picking up
@@ -977,6 +980,10 @@ static void DrawBoss(void)
     }
 }
 
+/* Draws one icon per bullet left, to the right of the player along the
+   bottom of the window. The first icon is the next shot: pens are listed
+   first if the pen is selected, otherwise pencils are. Each pen icon gets
+   a little extra spacing. */
 static void DrawAmmo(void)
 {
     int   i;
@@ -1847,6 +1854,8 @@ void Game_Update(void)
                 bullet.active = 1;
                 speedBoosted = 0;   /* new bullet always starts at 1x */
 
+                /* Use up one shot. If only pens are left, the pen is forced. Firing a pen
+                also lowers the pen count, and switches back to pencil once none remain. */
                 /* if every remaining shot is a pen, force the pen */
                 if (ammo <= pierceAmmo)
                     usePen = 1;
