@@ -3,9 +3,10 @@
 // author:	Gabriel Koh Quan Kai
 // email:	gabrielquankai.koh@digipen.edu
 //
-// brief:	Contains the functions IsAreaClicked(), IsCircleClicked() and AreCirclesIntersecting()
+// brief:	Level failed screen displaying an out-of-ammo banner and
+//			buttons to retry the current level or return to level select.
 //
-// Copyright � 2026 DigiPen, All rights reserved.
+// Copyright © 2026 DigiPen, All rights reserved.
 //---------------------------------------------------------
 #include <math.h>
 #include "cprocessing.h"
@@ -15,6 +16,7 @@
 #include "utils.h"
 #include "progress.h"
 
+// for button sizes and positions
 #define TITLE_W       800.0f
 #define TITLE_H       250.0f
 #define BTN_W         400.0f
@@ -22,6 +24,7 @@
 #define MAIN_BTN_W    388.0f
 #define MAIN_BTN_H    240.0f
 
+// for the image rendering
 static CP_Image titleImage;
 static CP_Image retryBtnImage;
 static CP_Image selectBtnImage;
@@ -30,6 +33,11 @@ static CP_Sound failedSound;
 static float centerX;
 static float titleY, retryY, selectY;
 
+/*!
+@brief Initializes UI assets, button layout positions, and failure audio for the level failed screen.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Level_Failed_Init(void)
 {
     float w = (float)CP_System_GetWindowWidth();
@@ -52,6 +60,11 @@ void Level_Failed_Init(void)
     CP_Settings_RectMode(CP_POSITION_CENTER);
 }
 
+/*!
+@brief Draws the level failed screen and handles mouse clicks to retry the level or return to level select.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Level_Failed_Update(void)
 {
     float w = (float)CP_System_GetWindowWidth();
@@ -76,8 +89,11 @@ void Level_Failed_Update(void)
     }
 }
 
+/*!
+@brief Cleans up resources when exiting the level failed state (currently no-op).
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Level_Failed_Exit(void)
 {
 }
-
-

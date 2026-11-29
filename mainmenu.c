@@ -15,7 +15,7 @@
 //		Main_Menu_Update - draws the menu and handles clicks
 //		Main_Menu_Exit   - empty, nothing is done on exit
 //
-// Copyright � 2026 DigiPen, All rights reserved.
+// Copyright © 2026 DigiPen, All rights reserved.
 //---------------------------------------------------------
 #include "cprocessing.h"
 #include "mainmenu.h"
@@ -23,7 +23,7 @@
 #include "utils.h"
 #include "progress.h"
 #include "credits.h"
-
+/* for the play and exit buttons width and height */
 #define PLAY_BTN_W 500.0f
 #define PLAY_BTN_H 300.0f
 #define EXIT_BTN_W 600.0f
@@ -53,14 +53,12 @@
 #define CREDITS_BTN_W 260.0f
 #define CREDITS_BTN_H 70.0f
 
+/* for the help panels, we need a bunch of icons and layout variables */
 static CP_Font font;
 static CP_Image titleImage;
-static CP_Image dogImage;
 static CP_Image playBtnImage;
 static CP_Image exitBtnImage;
-
-/* for the help panels, we need a bunch of icons and layout variables */
-static CP_Image testIcon;   
+static CP_Image testIcon;
 static CP_Image iconEnemy;
 static CP_Image iconPlayer;
 static CP_Image iconPencil;
@@ -218,6 +216,11 @@ static void DrawRightPanel(float w, float h)
         rowY + 3 * rowH + ROW_ICON_SIZE / 2.0f);
 }
 
+/*!
+@brief Loads fonts, button images, and help panel icons, and sets initial button positions for the main menu.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Main_Menu_Init(void)
 {
     font = CP_Font_Load("Assets/Exo2-Regular.ttf");
@@ -250,6 +253,11 @@ void Main_Menu_Init(void)
     Progress_LoadBackground();
 }
 
+/*!
+@brief Renders the main menu UI, toggles the help panels, and handles button clicks for state transitions.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Main_Menu_Update(void)
 {
     float w = (float)CP_System_GetWindowWidth();
@@ -259,17 +267,17 @@ void Main_Menu_Update(void)
     float panelY = h * 0.24f;
     float panelH = h * 0.65f;
 
-	// draw the background and title
+    // draw the background and title
     CP_Image_Draw(Progress_GetBackground(), w / 2.0f, h / 2.0f, w, h, 255);
-	// draw the title and buttons
+    // draw the title and buttons
     CP_Image_Draw(titleImage, centerX, playY - 220.0f, 800.0f, 200.0f, 255);
-	// draw the play and exit buttons
+    // draw the play and exit buttons
     CP_Image_Draw(playBtnImage, centerX, playY, PLAY_BTN_W, PLAY_BTN_H, 255);
     CP_Image_Draw(exitBtnImage, centerX, exitY, EXIT_BTN_W, EXIT_BTN_H, 255);
 
     /* Credits button */
     int hover = IsAreaClicked(creditsX, creditsY, CREDITS_BTN_W, CREDITS_BTN_H,
-    CP_Input_GetMouseX(), CP_Input_GetMouseY());
+        CP_Input_GetMouseX(), CP_Input_GetMouseY());
     CP_Settings_Fill(CP_Color_Create(0, 0, 0, hover ? 200 : 140));
     CP_Graphics_DrawRectAdvanced(creditsX, creditsY, CREDITS_BTN_W, CREDITS_BTN_H, 0.0f, 20.0f);
     CP_Settings_Fill(CP_Color_Create(255, 255, 255, 255));
@@ -298,7 +306,7 @@ void Main_Menu_Update(void)
         float mx = CP_Input_GetMouseX();
         float my = CP_Input_GetMouseY();
 
-       /* check if the help button was clicked, ordered this way such that the help button is checked first*/
+        /* check if the help button was clicked, ordered this way such that the help button is checked first*/
         if (IsAreaClicked(centerX, helpY, HELP_BTN_W, HELP_BTN_H, mx, my))
             showHelp = !showHelp;
         else if (IsAreaClicked(centerX, playY, PLAY_BTN_W, PLAY_BTN_H, mx, my))
@@ -310,6 +318,11 @@ void Main_Menu_Update(void)
     }
 }
 
+/*!
+@brief Cleans up resources when exiting the main menu state (currently no-op).
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Main_Menu_Exit(void)
 {
 

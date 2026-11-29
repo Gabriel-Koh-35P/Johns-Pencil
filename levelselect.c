@@ -3,7 +3,7 @@
 // author:	Gabriel Koh Quan Kai, Muhd Nur Aiman Bin Azmi
 // email:	gabrielquankai.koh@digipen.edu, m.binazmi@digipen.edu
 //
-// brief:	evel select screen with 18 levels across three pages.
+// brief:	Level select screen with 18 levels across three pages.
 //
 //		Functions:
 //		Level_Select_Init   - loads the images, sets button
@@ -15,7 +15,7 @@
 // 
 //      Level_Select_Exit   - empty, nothing is done on exit
 //
-// Copyright � 2026 DigiPen, All rights reserved.
+// Copyright © 2026 DigiPen, All rights reserved.
 //---------------------------------------------------------
 #include <math.h>
 #include "cprocessing.h"
@@ -26,6 +26,7 @@
 #include "utils.h"
 #include <stdio.h>
 
+// for the level buttons, locked overlays, page titles and backgrounds
 #define LEVEL_COUNT 18 // total number of levels in the game
 #define LEVELS_PER_PAGE 6 // 2 rows of 3 levels each page
 #define PAGE_COUNT 3 // currently how many "chapters" or pages of levels there are
@@ -43,6 +44,7 @@
 #define PAGE_BTN_W 200.0f
 #define PAGE_BTN_H 100.0f
 
+// for the image rendering
 static CP_Image levelImages[LEVEL_COUNT];
 static CP_Image lockedImage;
 static CP_Image lockedImage2; /* locked image for page 2*/
@@ -61,6 +63,11 @@ static float backX, backY;
 static int currentPage;
 static float pageBtnX, pageBtnY;
 
+/*!
+@brief Loads level button icons, locked overlays, page titles, and backgrounds, and sets grid coordinates for the level select screen.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Level_Select_Init(void)
 {
     float w = (float)CP_System_GetWindowWidth();
@@ -85,16 +92,16 @@ void Level_Select_Init(void)
     }
 
     lockedImage = CP_Image_Load("Assets/locked_level.png");
-	lockedImage2 = CP_Image_Load("Assets/locked_level2.png"); /* locked image for page 2 */
+    lockedImage2 = CP_Image_Load("Assets/locked_level2.png"); /* locked image for page 2 */
     backBtnImage = CP_Image_Load("Assets/menu_back_btn.png");
-    pageTitleImage = CP_Image_Load("Assets/page_1.png");     
-    pageTitle2Image = CP_Image_Load("Assets/page_2.png");    
-    pageTitle3Image = CP_Image_Load("Assets/page_3.png");    
+    pageTitleImage = CP_Image_Load("Assets/page_1.png");
+    pageTitle2Image = CP_Image_Load("Assets/page_2.png");
+    pageTitle3Image = CP_Image_Load("Assets/page_3.png");
     pageBg2Image = CP_Image_Load("Assets/background_stage_2_new.png");
     pageBg3Image = CP_Image_Load("Assets/background_stage_3.png");
-    arrowBtnImage = CP_Image_Load("Assets/next_page.png");   
+    arrowBtnImage = CP_Image_Load("Assets/next_page.png");
 
-	for (i = 0; i < LEVELS_PER_PAGE; i++) // changed: positions are now calculated based on the current page and the number of levels per page
+    for (i = 0; i < LEVELS_PER_PAGE; i++) // changed: positions are now calculated based on the current page and the number of levels per page
     {
         int col = i % COLS;
         int row = i / COLS;
@@ -108,8 +115,8 @@ void Level_Select_Init(void)
 
     //currentPage = 0; /* REMOVE: this resets to page 1 every time you re-enter */
     currentPage = (Progress_GetCurrentLevel() - 1) / LEVELS_PER_PAGE;
-	pageBtnX = w * 0.85f;
-	pageBtnY = h * 0.85f;
+    pageBtnX = w * 0.85f;
+    pageBtnY = h * 0.85f;
 }
 
 /* Draws the current page of level buttons and handles clicks: choosing a
@@ -132,9 +139,9 @@ void Level_Select_Update(void)
     /* draw this page's levels, showing a locked image if not yet unlocked */
     for (i = 0; i < LEVELS_PER_PAGE; i++)
     {
-		int levelNum = currentPage * LEVELS_PER_PAGE + i + 1;
+        int levelNum = currentPage * LEVELS_PER_PAGE + i + 1;
         int isUnlocked = Progress_IsUnlocked(levelNum);
-    
+
         CP_Image img = isUnlocked ? levelImages[levelNum - 1]
             : (currentPage == 1 ? lockedImage2 : lockedImage);
 
@@ -176,7 +183,7 @@ void Level_Select_Update(void)
         /* levelNum converts the button slot into the actual level (1 to 18), so later pages load the right level */
         for (i = 0; i < LEVELS_PER_PAGE; i++)
         {
-			int levelNum = currentPage * LEVELS_PER_PAGE + i + 1;
+            int levelNum = currentPage * LEVELS_PER_PAGE + i + 1;
 
             /* only an unlocked level can be selected: check that it is unlocked
              and that the click landed on its button */
@@ -208,14 +215,18 @@ void Level_Select_Update(void)
 
         /* back button: return to the main menu */
         if (IsAreaClicked(backX, backY, BACK_BTN_W, BACK_BTN_H, mx, my)) {
-			currentPage = 0; /* reset to page 1 when returning to level select */
+            currentPage = 0; /* reset to page 1 when returning to level select */
             CP_Engine_SetNextGameState(Main_Menu_Init, Main_Menu_Update, Main_Menu_Exit);
         }
-            
+
     }
 }
 
+/*!
+@brief Cleans up resources when exiting the level select state (currently no-op).
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Level_Select_Exit(void)
 {
 }
-

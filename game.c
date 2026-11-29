@@ -5,7 +5,7 @@
 //
 // brief:	Logic for running the game
 //
-// Copyright � 2026 DigiPen, All rights reserved.
+// Copyright © 2026 DigiPen, All rights reserved.
 //---------------------------------------------------------
 #include "cprocessing.h"
 #include "game.h"
@@ -88,6 +88,7 @@ static int   bossMoving;          /* 1 = boss slides up/down instead of teleport
 static float bossMinY, bossMaxY;
 static float bossMoveDir;         /* +1 = down, -1 = up */
 
+// for the image rendering
 static CP_Image playerImage;
 static CP_Image enemyImage;
 static CP_Image bossImage;
@@ -117,6 +118,7 @@ static CP_Sound enemyDeathSound;
 static CP_Sound enemyDamageSound;
 static CP_Sound powerupSound;
 
+/* Represents the player's active projectile, tracking position, velocity, active state, and piercing mode. */
 typedef struct
 {
     CP_Vector pos;
@@ -125,18 +127,21 @@ typedef struct
     int       piercing;   /* 1 for the rest of this flight once picked up */
 } Bullet;
 
+/* Represents a standard enemy target with its world position and whether it has been hit. */
 typedef struct
 {
     CP_Vector pos;
     int       hit;
 } Target;
 
+/* Represents an axis-aligned rectangular obstacle (used for walls and crates) with center position and dimensions. */
 typedef struct
 {
     CP_Vector pos;
     float     w, h;
 } Rect;   /* shared shape for walls and boxes */
 
+/* Represents a toggleable barrier that blocks projectiles until its linked button is pressed. */
 typedef struct
 {
     CP_Vector pos;
@@ -144,18 +149,21 @@ typedef struct
     int       open;
 } Door;
 
+/* Represents a circular trigger switch that opens its corresponding door when struck by a projectile. */
 typedef struct
 {
     CP_Vector pos;
     int       pressed;
 } Button;  /* buttons[i] always controls doors[i] */
 
+/* Represents a mystery powerup crate that grants a reward or triggers a trivia question when hit. */
 typedef struct
 {
     CP_Vector pos;
     int       active;
 } Powerup;   /* always a powerup box now */
 
+/* Represents the multi-hit boss enemy with its position, remaining lives, and active status. */
 typedef struct
 {
     CP_Vector pos;
@@ -163,6 +171,7 @@ typedef struct
     int       active;   /* 1 only on the boss level */
 } Boss;
 
+/* Represents an individual bouncing projectile shard spawned by the scattershot powerup. */
 typedef struct
 {
     CP_Vector pos;
@@ -170,8 +179,10 @@ typedef struct
     int       active;
 } Shrapnel;
 
+/* Enumerates the three possible powerup rewards granted by crates or trivia questions. */
 typedef enum { REWARD_RELOAD, REWARD_PIERCE, REWARD_SCATTER } Reward;
 
+// Global game state variables
 static Target  targets[MAX_ENEMIES];
 static Rect    walls[MAX_WALLS];
 static Rect    boxes[MAX_BOXES];
@@ -198,6 +209,13 @@ static float clearTimer;   /* time since the last enemy died, before showing the
 /* ---------------------------------------------------------- */
 /* aiming */
 
+/*!
+@brief Computes a normalized 2D direction vector pointing from a start point toward a target point.
+@author Gabriel Koh Quan Kai
+@param from The origin point.
+@param to The target point to aim toward.
+@return A unit-length CP_Vector pointing from `from` to `to`, or `(0, -1)` if the points coincide.
+*//*______________________________________________________________________*/
 static CP_Vector AimDirection(CP_Vector from, CP_Vector to)
 {
     float dx = to.x - from.x;
@@ -228,8 +246,12 @@ static void AddAmmo(int n)
         ammo += n;
 }
 
-/* random whole number from 0 to count-1 (written this way because the header
-   doesn't say whether CP_Random_RangeInt includes its upper bound) */
+/*!
+@brief Generates a random integer index in the range [0, count - 1].
+@author Gabriel Koh Quan Kai
+@param count The exclusive upper bound for the random index.
+@return A random integer between 0 and `count - 1`.
+*//*______________________________________________________________________*/
 static int RandomIndex(int count)
 {
     int i = (int)CP_Random_RangeFloat(0.0f, (float)count);
@@ -260,8 +282,13 @@ static void LaunchShrapnel(CP_Vector from)
     }
 }
 
-/* every powerup reward goes through here, whether it came straight from the
-   box or from answering the question correctly */
+/*!
+@brief Plays the powerup sound effect and applies the specified reward to the player.
+@author Gabriel Koh Quan Kai
+@param reward The type of reward to grant (reload, pierce, or scatter).
+@param boxPos The world position of the powerup crate, used as the origin for scattershot shrapnel.
+@return void
+*//*______________________________________________________________________*/
 static void GrantReward(Reward reward, CP_Vector boxPos)
 {
     CP_Sound_Play(powerupSound);
@@ -281,42 +308,42 @@ static void GrantReward(Reward reward, CP_Vector boxPos)
         break;
     }
 }
-/* 
+/*
 Opens the question popup.
-   1. Pauses the game (awaitingQuestion = 1).
-   2. Asks the Question system for a random, not-recently-used question.
-   3. Shuffles the ORDER the four options are shown in, so the correct answer
+1. Pauses the game (awaitingQuestion = 1).
+2. Asks the Question system for a random, not-recently-used question.
+3. Shuffles the ORDER the four options are shown in, so the correct answer
       is not always in the same slot. The Question data itself is never
       modified (it is const and shared); only optionOrder changes.
-   4. Records which screen slot now holds the correct answer in correctOption.
+4. Records which screen slot now holds the correct answer in correctOption.
    If no questions were loaded (currentQuestion == NULL) a fallback
    "What is A?" popup is used where option 0 (A) is correct, so the game
    never gets stuck waiting on a missing questions.json.*/
 
-static void AskQuestion(void){
+static void AskQuestion(void) {
     int i;
-        
+
     //freezes updates; DrawQuestionPopup now runs each frame
-        awaitingQuestion = 1;
-    
+    awaitingQuestion = 1;
+
     //NULL if nothing is loaded
     currentQuestion = Questions_Pick();
-        
-        //start with the identity order: slot i shows option i
-        for (i = 0; i < OPTION_COUNT; i++)
+
+    //start with the identity order: slot i shows option i
+    for (i = 0; i < OPTION_COUNT; i++)
         optionOrder[i] = i;
-    
-        if (!currentQuestion)
-         {
+
+    if (!currentQuestion)
+    {
         correctOption = 0;   /* fallback: "What is A?" -> option A */
         return;
-        }
+    }
 
-        /* isher-Yates shuffle: walk from the last slot down to slot 1 and swap each
-           slot with a random slot at or before it. This gives every ordering the
-           same probability (a naive "swap with any slot" shuffle would be biased).*/
-        for (i = OPTION_COUNT - 1; i > 0; i--)   
-         {
+    /* isher-Yates shuffle: walk from the last slot down to slot 1 and swap each
+       slot with a random slot at or before it. This gives every ordering the
+       same probability (a naive "swap with any slot" shuffle would be biased).*/
+    for (i = OPTION_COUNT - 1; i > 0; i--)
+    {
 
         //random slot in [0,i]
         int j = RandomIndex(i + 1);
@@ -325,15 +352,21 @@ static void AskQuestion(void){
         int t = optionOrder[i];
         optionOrder[i] = optionOrder[j];
         optionOrder[j] = t;
-        }
-        /* Find the slot that now shows the original correct option.
-      optionOrder[slot] holds the original option index, so the slot whose
-      entry equals currentQuestion->answer is the one the player must click. */
-        for (i = 0; i < OPTION_COUNT; i++)
-         if (optionOrder[i] == currentQuestion->answer)
-         correctOption = i;
     }
+    /* Find the slot that now shows the original correct option.
+  optionOrder[slot] holds the original option index, so the slot whose
+  entry equals currentQuestion->answer is the one the player must click. */
+    for (i = 0; i < OPTION_COUNT; i++)
+        if (optionOrder[i] == currentQuestion->answer)
+            correctOption = i;
+}
 
+/*!
+@brief Rolls a random outcome when a powerup crate is broken, granting an immediate reward or opening a trivia question.
+@author Gabriel Koh Quan Kai
+@param boxPos The world coordinates of the broken powerup crate.
+@return void
+*//*______________________________________________________________________*/
 static void TriggerPowerupBox(CP_Vector boxPos)
 {
     int roll = RandomIndex(6);
@@ -348,7 +381,7 @@ static void TriggerPowerupBox(CP_Vector boxPos)
         GrantReward(REWARD_SCATTER, boxPos);
     else
     {
-        /* rolls 3, 4 and 5: 3 in 6, i.e. a 1/2 chance 
+        /* rolls 3, 4 and 5: 3 in 6, i.e. a 1/2 chance
         question system: the reward is granted later, in DrawQuestionPopup,
         only if the player answers correctly */
         AskQuestion();
@@ -358,7 +391,17 @@ static void TriggerPowerupBox(CP_Vector boxPos)
 /* ---------------------------------------------------------- */
 /* collision: one shared rectangle-vs-bullet resolver, used for
    walls, boxes, and closed doors */
-
+/*!
+@brief Resolves circle-vs-AABB collision by pushing the circle out along the minimum penetration axis and reflecting its velocity.
+@author Gabriel Koh Quan Kai
+@param pos Pointer to the projectile's current center position.
+@param vel Pointer to the projectile's current velocity vector.
+@param r Collision radius of the projectile.
+@param rectPos Center position of the target rectangle.
+@param w Width of the target rectangle.
+@param h Height of the target rectangle.
+@return void
+*//*______________________________________________________________________*/
 static void ResolveRectCollision(CP_Vector* pos, CP_Vector* vel, float r,
     CP_Vector rectPos, float w, float h)
 {
@@ -418,7 +461,13 @@ static void BounceProjectile(CP_Vector* pos, CP_Vector* vel, float r, int pierci
             ResolveRectCollision(pos, vel, r, doors[i].pos, doors[i].w, doors[i].h);
 }
 
-/* a projectile touching a button presses it, which opens its door */
+/*!
+@brief Checks if a projectile overlaps any unpressed switch button and opens its corresponding door.
+@author Gabriel Koh Quan Kai
+@param pos Center position of the projectile.
+@param r Collision radius of the projectile.
+@return void
+*//*______________________________________________________________________*/
 static void PressButtons(CP_Vector pos, float r)
 {
     int i;
@@ -438,6 +487,16 @@ static void PressButtons(CP_Vector pos, float r)
 /* ---------------------------------------------------------- */
 /* boss: random teleport */
 
+/*!
+@brief Tests whether a circle intersects a centered axis-aligned rectangle.
+@author Gabriel Koh Quan Kai
+@param c Center position of the circle.
+@param r Radius of the circle.
+@param rectPos Center position of the rectangle.
+@param w Width of the rectangle.
+@param h Height of the rectangle.
+@return 1 if the circle overlaps the rectangle, 0 otherwise.
+*//*______________________________________________________________________*/
 static int CircleOverlapsRect(CP_Vector c, float r, CP_Vector rectPos, float w, float h)
 {
     /* closest point on the rectangle to the circle's center */
@@ -449,7 +508,12 @@ static int CircleOverlapsRect(CP_Vector c, float r, CP_Vector rectPos, float w, 
     return (dx * dx + dy * dy < r * r);
 }
 
-/* is the boss allowed to stand at p? (nothing else is there) */
+/*!
+@brief Verifies whether a candidate teleport position for the boss is free of walls, boxes, doors, buttons, enemies, powerups, the player, and UI elements.
+@author Gabriel Koh Quan Kai
+@param p Candidate center coordinates for the boss.
+@return 1 if the spot is clear, 0 if obstructed.
+*//*______________________________________________________________________*/
 static int IsBossSpotFree(CP_Vector p)
 {
     float r = BOSS_DIAMETER / 2.0f + BOSS_CLEARANCE;
@@ -499,10 +563,12 @@ static int IsBossSpotFree(CP_Vector p)
     return 1;
 }
 
-/* pick a random free spot that is at least minX pixels across the window
-   (0 = anywhere). Pass 1 also insists on a real jump (BOSS_MIN_JUMP); pass 2
-   accepts any free spot on that side; pass 3 drops the side rule if that side
-   has no room at all. */
+/*!
+@brief Relocates the boss to a valid random unobstructed position within the window, enforcing a minimum horizontal coordinate and jump distance when possible.
+@author Gabriel Koh Quan Kai
+@param minX Minimum x-coordinate bound for the first two search passes.
+@return void
+*//*______________________________________________________________________*/
 static void TeleportBoss(float minX)
 {
     float w = (float)CP_System_GetWindowWidth();
@@ -539,7 +605,11 @@ static void TeleportBoss(float minX)
     /* no free spot at all (only happens in very small windows): he stays put */
 }
 
-/* one hit costs the boss one life; if he survives, he teleports */
+/*!
+@brief Decrements the boss's life count on hit, playing damage/death audio and triggering a teleport if the boss is stationary and still alive.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 static void HitBoss(void)
 {
     boss.lives--;
@@ -548,7 +618,7 @@ static void HitBoss(void)
     {
         CP_Sound_Play(enemyDamageSound);
         if (!bossMoving)
-        TeleportBoss(0.0f);          /* anywhere free */
+            TeleportBoss(0.0f);          /* anywhere free */
     }
     else
         CP_Sound_Play(enemyDeathSound);
@@ -569,12 +639,22 @@ static void UpdateBoss(float dt)
 
     boss.pos.y += bossMoveDir * BOSS_MOVE_SPEED * dt;
 
-    if (boss.pos.y < bossMinY) 
-    { boss.pos.y = bossMinY; bossMoveDir = 1.0f; }
-    else if (boss.pos.y > bossMaxY) 
-    { boss.pos.y = bossMaxY; bossMoveDir = -1.0f; }
+    if (boss.pos.y < bossMinY)
+    {
+        boss.pos.y = bossMinY; bossMoveDir = 1.0f;
+    }
+    else if (boss.pos.y > bossMaxY)
+    {
+        boss.pos.y = bossMaxY; bossMoveDir = -1.0f;
+    }
 }
 
+/*!
+@brief Advances the active bullet's position and resolves bounces, buttons, powerup crates, enemies, and boss hits.
+@author Gabriel Koh Quan Kai
+@param dt Frame delta time in seconds.
+@return void
+*//*______________________________________________________________________*/
 static void UpdateBullet(float dt)
 {
     float r = BULLET_DIAMETER / 2.0f;
@@ -635,6 +715,11 @@ static void UpdateBullet(float dt)
     }
 }
 
+/*!
+@brief Checks whether any scattershot shrapnel pieces are currently active in flight.
+@author Gabriel Koh Quan Kai
+@return 1 if at least one shrapnel piece is active, 0 otherwise.
+*//*______________________________________________________________________*/
 static int ShrapnelFlying(void)
 {
     int s;
@@ -856,6 +941,11 @@ static int CastAimSegment(CP_Vector origin, CP_Vector dir, float maxDist,
 /* ---------------------------------------------------------- */
 /* drawing */
 
+/*!
+@brief Casts and renders the aiming trajectory line from the player toward the mouse cursor, including up to one bounce reflection.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 static void DrawAimLine(void)
 {
     CP_Vector mouse = CP_Vector_Set(CP_Input_GetMouseX(), CP_Input_GetMouseY());
@@ -891,6 +981,11 @@ static void DrawAimLine(void)
     }
 }
 
+/*!
+@brief Renders all walls in the current level as centered gray rectangles.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 static void DrawWalls(void)
 {
     int i;
@@ -902,6 +997,11 @@ static void DrawWalls(void)
         CP_Graphics_DrawRect(walls[i].pos.x, walls[i].pos.y, walls[i].w, walls[i].h);
 }
 
+/*!
+@brief Renders all solid obstacle boxes in the current level as centered brown rectangles.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 static void DrawBoxes(void)
 {
     int i;
@@ -913,6 +1013,11 @@ static void DrawBoxes(void)
         CP_Graphics_DrawRect(boxes[i].pos.x, boxes[i].pos.y, boxes[i].w, boxes[i].h);
 }
 
+/*!
+@brief Renders all closed doors and their corresponding circular switch buttons.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 static void DrawDoorsAndButtons(void)
 {
     int i;
@@ -934,6 +1039,11 @@ static void DrawDoorsAndButtons(void)
     }
 }
 
+/*!
+@brief Renders all active unbroken powerup crates in the current level.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 static void DrawPowerups(void)
 {
     int i;
@@ -948,6 +1058,11 @@ static void DrawPowerups(void)
     }
 }
 
+/*!
+@brief Renders all remaining unhit enemy targets in the current level.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 static void DrawTargets(void)
 {
     int i;
@@ -962,6 +1077,11 @@ static void DrawTargets(void)
     }
 }
 
+/*!
+@brief Renders the boss sprite and remaining life pips above it when the boss is active and alive.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 static void DrawBoss(void)
 {
     int i;
@@ -1001,14 +1121,14 @@ static void DrawAmmo(void)
         /* icon 0 is the next shot: pens first if selected, else pencils first */
         int isPen = usePen ? (i < pierceAmmo) : (i >= normalCount);
         CP_Image img = isPen ? bulletPierceAmmoImage : bulletAmmoImage;
-        
+
         /* push pens further out: gap before the first pen of the group */
         if (isPen)
             drawX += PEN_EXTRA_GAP;
 
         CP_Image_DrawAdvanced(img, drawX, y,
             AMMO_ICON_W, AMMO_ICON_H, 255, -90.0f);
-        
+
         drawX += AMMO_ICON_STEP;
 
     }
@@ -1016,18 +1136,18 @@ static void DrawAmmo(void)
 
 /* Draws the multiple-choice popup and handles the player's answer.
    Called every frame from Game_Update while awaitingQuestion == 1.
-   - Draws a dim overlay, the question text and four answer buttons.
-   - A left click on a button ends the popup. Only the correct slot
+- Draws a dim overlay, the question text and four answer buttons.
+- A left click on a button ends the popup. Only the correct slot
      (correctOption) grants a random reward; a wrong answer grants nothing.
-   - Pressing C is a developer cheat that skips the question and grants a reward.
+- Pressing C is a developer cheat that skips the question and grants a reward.
    If currentQuestion is NULL the fallback "What is A?" screen is drawn, which
    also prints questionsLoaded so a load failure is visible on screen. */
 static void DrawQuestionPopup(void)
-{   
+{
     /* letter shown in front of each slot */
     const char* labels[OPTION_COUNT] = { "A", "B", "C", "D" };
 
-    /* "<letter>. <option>" : OPTION_TEXT_LEN covers the option, 
+    /* "<letter>. <option>" : OPTION_TEXT_LEN covers the option,
     +8 covers the letter, ". " and '\0' */
     char  line[OPTION_TEXT_LEN + 8];
 
@@ -1054,7 +1174,7 @@ static void DrawQuestionPopup(void)
         CP_Font_DrawTextBox(currentQuestion->text, centerX - QUESTION_BOX_W / 2.0f, titleY, QUESTION_BOX_W);
     }
     else
-    {   
+    {
         /* fallback screen: no question available. Showing questionsLoaded tells the
           developer why (-1 = file not found, 0 = file had no valid questions) */
         char dbg[64];
@@ -1071,7 +1191,7 @@ static void DrawQuestionPopup(void)
 
         CP_Settings_Fill(CP_Color_Create(0, 0, 0, 255));
         CP_Settings_TextSize(30.0f);
-        if (currentQuestion)    
+        if (currentQuestion)
         {
             /* optionOrder[i] translates screen slot i into the real option index chosen by the shuffle */
             snprintf(line, sizeof line, "%s. %s", labels[i], currentQuestion->options[optionOrder[i]]);
@@ -1089,7 +1209,7 @@ static void DrawQuestionPopup(void)
         float my = CP_Input_GetMouseY();
 
         for (i = 0; i < OPTION_COUNT; i++)
-        {   
+        {
             /* was this button clicked? */
             if (IsAreaClicked(optionX[i], optionY[i], OPTION_BTN_W, OPTION_BTN_H, mx, my))
             {
@@ -1122,7 +1242,11 @@ static void DrawQuestionPopup(void)
     }
 }
 
-
+/*!
+@brief Checks whether all standard enemy targets and any active boss have been defeated.
+@author Gabriel Koh Quan Kai
+@return 1 if all targets and the boss are defeated, 0 otherwise.
+*//*______________________________________________________________________*/
 static int AllTargetsHit(void)
 {
     int i;
@@ -1136,12 +1260,23 @@ static int AllTargetsHit(void)
     return 1;
 }
 
+/*!
+@brief Converts a 2D velocity vector into a rotation angle in degrees.
+@author Gabriel Koh Quan Kai
+@param vel The 2D velocity vector.
+@return The angle in degrees from the positive x-axis.
+*//*______________________________________________________________________*/
 static float VelocityToDegrees(CP_Vector vel) // For flipping the projectiles
 {
     float radians = atan2f(vel.y, vel.x);
     return radians * (180.0f / 3.14159265f);
 }
 
+/*!
+@brief Renders all active scattershot shrapnel pieces rotated along their travel direction.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 static void DrawShrapnel(void)
 {
     int s;
@@ -1159,6 +1294,13 @@ static void DrawShrapnel(void)
 
 /* ---------------------------------------------------------- */
 /* level layouts */
+
+/*!
+@brief Configures entity counts, positions, dimensions, boss behavior, and starting ammo for the specified level (1 to 18).
+@author Gabriel Koh Quan Kai
+@param level The 1-based level number to initialize.
+@return void
+*//*______________________________________________________________________*/
 static void SetupLevel(int level)
 {
     float w = (float)CP_System_GetWindowWidth();
@@ -1336,7 +1478,7 @@ static void SetupLevel(int level)
         enemyCount = 2;
         wallCount = 2;
         doorCount = 2;
-		powerupCount = 1;
+        powerupCount = 1;
 
         targets[0].pos = CP_Vector_Set(w * 0.85f, h * 0.2f);
         targets[1].pos = CP_Vector_Set(w * 0.85f, h * 0.75f);
@@ -1357,7 +1499,7 @@ static void SetupLevel(int level)
         powerups[0].pos = CP_Vector_Set(w * 0.3f, h * 0.3f);
         break;
 
-	case 8: // boxes + 2 powerups + walls + enemies
+    case 8: // boxes + 2 powerups + walls + enemies
         enemyCount = 3;
         wallCount = 3;
         boxCount = 2;
@@ -1383,7 +1525,7 @@ static void SetupLevel(int level)
         powerups[1].pos = CP_Vector_Set(w * 0.55f, h * 0.3f);
         break;
 
-	case 9: // zigzag level
+    case 9: // zigzag level
         enemyCount = 2;
         wallCount = 3;
         boxCount = 2;
@@ -1438,12 +1580,12 @@ static void SetupLevel(int level)
         powerups[1].pos = CP_Vector_Set(w * 0.55f, h * 0.7f);
         break;
 
-	case 11: // door /button/powerup heavy level
+    case 11: // door /button/powerup heavy level
         enemyCount = 3;
         wallCount = 4;
         boxCount = 2;
-		doorCount = 1;
-		powerupCount = 3;
+        doorCount = 1;
+        powerupCount = 3;
 
         targets[0].pos = CP_Vector_Set(w * 0.88f, h * 0.15f);
         targets[1].pos = CP_Vector_Set(w * 0.88f, h * 0.85f);
@@ -1472,7 +1614,7 @@ static void SetupLevel(int level)
         powerups[2].pos = CP_Vector_Set(w * 0.6f, h * 0.15f);
         break;
 
-	case 12: //boss level: no normal enemies, just the boss and a few obstacles
+    case 12: //boss level: no normal enemies, just the boss and a few obstacles
         enemyCount = 0;
         wallCount = 3;
         boxCount = 1;
@@ -1509,50 +1651,50 @@ static void SetupLevel(int level)
         powerupCount = 2;
 
         targets[0].pos = CP_Vector_Set(w * 0.85f, h * 0.3f);
-		targets[1].pos = CP_Vector_Set(w * 0.85f, h * 0.75f);
-		targets[2].pos = CP_Vector_Set(w * 0.65f, h * 0.50f);
+        targets[1].pos = CP_Vector_Set(w * 0.85f, h * 0.75f);
+        targets[2].pos = CP_Vector_Set(w * 0.65f, h * 0.50f);
 
         walls[0].pos = CP_Vector_Set(w * 0.80f, h * 0.35f);
         walls[0].w = 30.0f;
         walls[0].h = 500.0f;
-		walls[1].pos = CP_Vector_Set(w * 0.9f, h * 0.35f);
-		walls[1].w = 30.0f;
-		walls[1].h = 500.0f;
+        walls[1].pos = CP_Vector_Set(w * 0.9f, h * 0.35f);
+        walls[1].w = 30.0f;
+        walls[1].h = 500.0f;
         walls[2].pos = CP_Vector_Set(w * 0.8f, h * 0.75f);
         walls[2].w = 30.0f;
         walls[2].h = 200.0f;
-		walls[3].pos = CP_Vector_Set(w * 0.5f, h * 0.25f);
-		walls[3].w = 30.0f;
-		walls[3].h = 200.0f;
-		walls[4].pos = CP_Vector_Set(w * 0.15f, h * 0.95f);
-		walls[4].w = 500.0f;
-		walls[4].h = 30.0f;
+        walls[3].pos = CP_Vector_Set(w * 0.5f, h * 0.25f);
+        walls[3].w = 30.0f;
+        walls[3].h = 200.0f;
+        walls[4].pos = CP_Vector_Set(w * 0.15f, h * 0.95f);
+        walls[4].w = 500.0f;
+        walls[4].h = 30.0f;
 
-		doors[0].pos = CP_Vector_Set(w * 0.85f, h * 0.65f);
-		doors[0].w = 200.0f;
-		doors[0].h = 30.0f;
+        doors[0].pos = CP_Vector_Set(w * 0.85f, h * 0.65f);
+        doors[0].w = 200.0f;
+        doors[0].h = 30.0f;
         buttons[0].pos = CP_Vector_Set(w * 0.25f, h * 0.75f);
 
-		doors[1].pos = CP_Vector_Set(w * 0.5f, h * 0.75f);
-		doors[1].w = 30.0f;
-		doors[1].h = 500.0f;
+        doors[1].pos = CP_Vector_Set(w * 0.5f, h * 0.75f);
+        doors[1].w = 30.0f;
+        doors[1].h = 500.0f;
         buttons[1].pos = CP_Vector_Set(w * 0.15f, h * 0.25f);
 
-		powerups[0].pos = CP_Vector_Set(w * 0.3f, h * 0.3f);
-		powerups[1].pos = CP_Vector_Set(w * 0.65f, h * 0.75f);
+        powerups[0].pos = CP_Vector_Set(w * 0.3f, h * 0.3f);
+        powerups[1].pos = CP_Vector_Set(w * 0.65f, h * 0.75f);
 
         break;
 
-    case 14: 
+    case 14:
         enemyCount = 3;
         wallCount = 3;
         boxCount = 1;
         doorCount = 1;
         powerupCount = 2;
 
-        targets[0].pos = CP_Vector_Set(w * 0.88f, h * 0.15f);  
-        targets[1].pos = CP_Vector_Set(w * 0.88f, h * 0.72f);   
-        targets[2].pos = CP_Vector_Set(w * 0.74f, h * 0.84f);   
+        targets[0].pos = CP_Vector_Set(w * 0.88f, h * 0.15f);
+        targets[1].pos = CP_Vector_Set(w * 0.88f, h * 0.72f);
+        targets[2].pos = CP_Vector_Set(w * 0.74f, h * 0.84f);
 
 
         walls[0].pos = CP_Vector_Set(w * 0.35f, h * 0.65f);
@@ -1579,16 +1721,16 @@ static void SetupLevel(int level)
 
         break;
 
-    case 15:  
+    case 15:
         enemyCount = 4;
         wallCount = 7;
         doorCount = 1;
         powerupCount = 3;
 
         targets[0].pos = CP_Vector_Set(w * 0.50f, h * 0.28f);
-        targets[1].pos = CP_Vector_Set(w * 0.80f, h * 0.32f);  
-        targets[2].pos = CP_Vector_Set(w * 0.50f, h * 0.74f);  
-        targets[3].pos = CP_Vector_Set(w * 0.77f, h * 0.74f);   
+        targets[1].pos = CP_Vector_Set(w * 0.80f, h * 0.32f);
+        targets[2].pos = CP_Vector_Set(w * 0.50f, h * 0.74f);
+        targets[3].pos = CP_Vector_Set(w * 0.77f, h * 0.74f);
 
         walls[0].pos = CP_Vector_Set(w * 0.40f, h * 0.35f);
         walls[0].w = 30.0f;      walls[0].h = h * 0.30f;
@@ -1693,48 +1835,48 @@ static void SetupLevel(int level)
 
         break;
 
-    
+
     case 18:   /* moving boss behind a full-height door */
         enemyCount = 2;
         wallCount = 3;
         doorCount = 2;
         powerupCount = 4;
 
-      
+
         targets[0].pos = CP_Vector_Set(w * 0.599f, h * 0.327f);
         targets[1].pos = CP_Vector_Set(w * 0.646f, h * 0.796f);
 
-       
-        walls[0].pos = CP_Vector_Set(w * 0.226f, h * 0.387f);   
+
+        walls[0].pos = CP_Vector_Set(w * 0.226f, h * 0.387f);
         walls[0].w = 30.0f;
         walls[0].h = h * 0.65f;
 
-        walls[1].pos = CP_Vector_Set(w * 0.334f, h * 0.215f);   
+        walls[1].pos = CP_Vector_Set(w * 0.334f, h * 0.215f);
         walls[1].w = 30.0f;
         walls[1].h = h * 0.430f;
 
-        walls[2].pos = CP_Vector_Set(w * 0.638f, h * 0.445f);   
+        walls[2].pos = CP_Vector_Set(w * 0.638f, h * 0.445f);
         walls[2].w = w * 0.230f;
         walls[2].h = 30.0f;
 
         // buttons0 opens door0 
-        doors[0].pos = CP_Vector_Set(w * 0.40f, h * 0.785f);    
+        doors[0].pos = CP_Vector_Set(w * 0.40f, h * 0.785f);
         doors[0].w = 30.0f;
         doors[0].h = h * 0.425f;
-        buttons[0].pos = CP_Vector_Set(w * 0.645f, h * 0.320f); 
+        buttons[0].pos = CP_Vector_Set(w * 0.645f, h * 0.320f);
         // buttons1 opens door1 
-        doors[1].pos = CP_Vector_Set(w * 0.75f, h * 0.5f);      
+        doors[1].pos = CP_Vector_Set(w * 0.75f, h * 0.5f);
         doors[1].w = 30.0f;
         doors[1].h = h;
-        buttons[1].pos = CP_Vector_Set(w * 0.690f, h * 0.795f); 
+        buttons[1].pos = CP_Vector_Set(w * 0.690f, h * 0.795f);
 
-       
+
         powerups[0].pos = CP_Vector_Set(w * 0.100f, h * 0.395f);
         powerups[1].pos = CP_Vector_Set(w * 0.280f, h * 0.215f);
         powerups[2].pos = CP_Vector_Set(w * 0.505f, h * 0.090f);
         powerups[3].pos = CP_Vector_Set(w * 0.54f, h * 0.59f);
 
-        
+
         boss.active = 1;
         boss.lives = BOSS_MAX_LIVES;
         boss.pos = CP_Vector_Set(w * 0.88f, h * 0.535f);
@@ -1742,21 +1884,27 @@ static void SetupLevel(int level)
         bossMoveDir = 1.0f;
         bossMinY = h * 0.17f;
         bossMaxY = h * 0.87f;
-        levelStartAmmo = 5;   
+        levelStartAmmo = 5;
         break;
-    
+
     }
 }
 
 /* ---------------------------------------------------------- */
 /* state functions */
 
+/*!
+@brief Loads sprites, audio, and trivia questions, seeds RNG, and initializes level and player state.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Game_Init(void)
 {
     float w = (float)CP_System_GetWindowWidth();
     float h = (float)CP_System_GetWindowHeight();
     int   i;
 
+	// Load assets
     playerImage = CP_Image_Load("Assets/player.png");
     enemyImage = CP_Image_Load("Assets/stage1_enemy.png");
     powerupBoxImage = CP_Image_Load("Assets/powerup_box.png");
@@ -1786,7 +1934,7 @@ void Game_Init(void)
     currentQuestion = NULL;
 
     if (!seeded)
-    {   
+    {
         /* different random rolls every launch */
         CP_Random_Seed((int)time(NULL));   /* different random rolls every launch */
         seeded = 1;
@@ -1810,22 +1958,27 @@ void Game_Init(void)
     for (i = 0; i < SHRAPNEL_MAX; i++)
         shrapnel[i].active = 0;
 
-        {   
+    {
         /* Pre-compute answer button positions once (they never change while playing).
        Buttons are centred horizontally and stacked from 42% down the window,
        each one (button height + gap) below the previous. */
-            float startY = h * 0.42f;
+        float startY = h * 0.42f;
 
-            for (i = 0; i < OPTION_COUNT; i++)
-            {
-                optionX[i] = w * 0.5f;
-                optionY[i] = startY + i * (OPTION_BTN_H + OPTION_GAP);
-            }
+        for (i = 0; i < OPTION_COUNT; i++)
+        {
+            optionX[i] = w * 0.5f;
+            optionY[i] = startY + i * (OPTION_BTN_H + OPTION_GAP);
         }
-  
+    }
+
 
 }
 
+/*!
+@brief Processes aiming, firing, weapon toggling, speed controls, physics updates, level win/fail checks, and scene rendering each frame.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Game_Update(void)
 {
     float dt = CP_System_GetDt();
@@ -1990,7 +2143,11 @@ void Game_Update(void)
         DrawQuestionPopup();
 }
 
-
+/*!
+@brief Frees sound assets loaded during gameplay initialization.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Game_Exit(void)
 {
     CP_Sound_Free(shootSound);
