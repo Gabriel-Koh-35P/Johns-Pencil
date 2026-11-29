@@ -3,9 +3,11 @@
 // author:	Gabriel Koh Quan Kai
 // email:	gabrielquankai.koh@digipen.edu
 //
-// brief:	Contains the functions IsAreaClicked(), IsCircleClicked() and AreCirclesIntersecting()
+// brief:	Level complete screen displaying a completion banner and
+//			buttons to advance to the next level, continue to the next
+//			level select page, or return to the main menu.
 //
-// Copyright � 2026 DigiPen, All rights reserved.
+// Copyright © 2026 DigiPen, All rights reserved.
 //---------------------------------------------------------
 #include <math.h>
 #include "cprocessing.h"
@@ -19,6 +21,7 @@
 #define LEVEL_COUNT   18  //number of levels in the game
 #define LEVELS_PER_PAGE 6     /* CHANGE: must match levelselect.c */
 
+// for button sizes and positions
 #define BANNER_W      800.0f
 #define BANNER_H      250.0f
 #define BTN_W         400.0f
@@ -28,11 +31,12 @@
 #define PAGE_BTN_W2 400.0f
 #define PAGE_BTN_H2 250.0f
 
+// for the image rendering
 static CP_Image bannerImage;
 static CP_Image menuBtnImage;
 static CP_Image nextBtnImage;
 static CP_Image nextPageBtnImage;   /* CHANGE */
-static CP_Sound passedSound;            
+static CP_Sound passedSound;
 
 static float centerX;
 static float titleY, nextY, menuY;
@@ -40,6 +44,11 @@ static float nextPageY;          /* CHANGE */
 static int   hasNextLevel;
 static int   hasNextPage;        /* CHANGE */
 
+/*!
+@brief Initializes UI assets, button positions, navigation flags, and completion audio for the level complete screen.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Level_Complete_Init(void)
 {
     float w = (float)CP_System_GetWindowWidth();
@@ -72,6 +81,11 @@ void Level_Complete_Init(void)
     CP_Settings_RectMode(CP_POSITION_CENTER);
 }
 
+/*!
+@brief Draws the level complete screen and handles mouse clicks for advancing to the next level, opening the next level select page, or returning to the main menu.
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Level_Complete_Update(void)
 {
     float w = (float)CP_System_GetWindowWidth();
@@ -99,7 +113,7 @@ void Level_Complete_Update(void)
         {
             CP_Engine_SetNextGameState(Main_Menu_Init, Main_Menu_Update, Main_Menu_Exit);
         }
-       
+
 
         /* CHANGE: Continue click, opens level select on the next page */
         else if (hasNextPage && IsAreaClicked(centerX, nextY, PAGE_BTN_W2, PAGE_BTN_H2, mx, my))
@@ -115,8 +129,11 @@ void Level_Complete_Update(void)
     }
 }
 
+/*!
+@brief Cleans up resources when exiting the level complete state (currently no-op).
+@author Gabriel Koh Quan Kai
+@return void
+*//*______________________________________________________________________*/
 void Level_Complete_Exit(void)
 {
 }
-
-
