@@ -37,9 +37,8 @@ void Progress_LoadBackground(void)
     backgroundLoaded = 1;
 }
 
-/* Returns the background for the current level's stage: stage 1 (levels 1-6),
-   stage 2 (levels 7-12) or stage 3 (levels 13-18). Any other level uses
-   the stage 1 background. */
+/* returns the background for the current level's stage:
+levels 1-6 = stage 1, 7-12 = stage 2, 13-18 = stage 3 */
 CP_Image Progress_GetBackground(void)
 {
     if (currentLevel >= 13 && currentLevel <= 18) {
