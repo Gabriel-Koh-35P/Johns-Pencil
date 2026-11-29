@@ -237,7 +237,8 @@ static int RandomIndex(int count)
     return (i >= count) ? count - 1 : i;
 }
 
-/* scattershot: SCATTER_COUNT shrapnel burst out of the box in random directions */
+/* Scattershot: launches SCATTER_COUNT pieces of shrapnel from the given
+   point in random directions, and resets the speed to 1x. */
 static void LaunchShrapnel(CP_Vector from)
 {
     int s, made = 0;
@@ -553,6 +554,9 @@ static void HitBoss(void)
         CP_Sound_Play(enemyDeathSound);
 }
 
+/* Moving boss: slides the boss up and down between bossMinY and bossMaxY,
+   reversing direction at each limit. Does nothing if the boss is inactive,
+   defeated or not a moving boss. dt is the frame time in seconds. */
 static void UpdateBoss(float dt)
 {
     float h = (float)CP_System_GetWindowHeight();
@@ -1107,7 +1111,8 @@ static void DrawQuestionPopup(void)
         }
     }
 
-    /* CHEAT: press C to skip the question and get the reward as if answered correctly */
+    /* Cheat key: pressing C while a question is open skips it, grants a random
+   reward as if answered correctly, and closes the popup. */
     if (CP_Input_KeyTriggered(KEY_C))
     {
         CP_Sound_Play(powerupSound);
@@ -1872,6 +1877,8 @@ void Game_Update(void)
                 CP_Sound_Play(shootSound);
             }
         }
+        /* Speed button: when clicked while a bullet or shrapnel is flying, toggles
+        between 1x and 2x speed by doubling or halving their velocity. */
 
         if ((bullet.active || ShrapnelFlying()) && CP_Input_MouseTriggered(MOUSE_BUTTON_LEFT) &&
             IsAreaClicked(70.0f, 735.0f, 70.0f, 40.0f, CP_Input_GetMouseX(), CP_Input_GetMouseY()))
@@ -1944,7 +1951,8 @@ void Game_Update(void)
             CP_Graphics_DrawCircle(bullet.pos.x, bullet.pos.y, 6.0f);
         }
     }
-
+    /* Speed button (draw): shown only while something is flying.
+   The image matches the current speed (1x or 2x). */
     if (bullet.active || ShrapnelFlying())
     {
         CP_Image_Draw(speedBoosted ? speedBtn2xImage : speedBtn1xImage,
@@ -1953,6 +1961,9 @@ void Game_Update(void)
     DrawShrapnel();
     DrawAmmo();
 
+    /* Clear bullet button: shown while a bullet or shrapnel is flying and no
+       question is open. Draws red "clear bullet" text; clicking it removes the
+       bullet and all shrapnel. The ammo used for that shot is not refunded. */
     if (!awaitingQuestion && (bullet.active || ShrapnelFlying()))
     {
         int s;
